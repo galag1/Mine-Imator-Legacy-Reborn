@@ -11,6 +11,12 @@
 #include <QGuiApplication>
 #include <QScreen>
 
+#if OS_ANDROID
+#define OS_ANDROID_BOOL 1
+#else
+#define OS_ANDROID_BOOL 0
+#endif
+
 namespace CppProject
 {
 	IntType display_get_dpi_x()
@@ -159,7 +165,7 @@ namespace CppProject
 			AppWin->mouseLockPos = QPoint((int)x, (int)y);
 			AppWin->waylandVirtualWrap = false;
 		}
-		else if (AppWindow::mouseEnableLock && !AppWin->ignoreNextWarpJump && !isWayland)
+		else if (AppWindow::mouseEnableLock && !AppWin->ignoreNextWarpJump && !isWayland && !OS_ANDROID_BOOL)
 		{
 			const int margin = 48;
 			QPoint p = AppWin->mousePos;

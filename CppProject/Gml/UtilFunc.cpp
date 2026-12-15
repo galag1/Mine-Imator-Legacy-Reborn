@@ -375,6 +375,17 @@ namespace CppProject
 	RealType interface_scale_default_get()
 	{
 		QScreen* scr = (AppWin && AppWin->screen()) ? AppWin->screen() : QGuiApplication::primaryScreen();
+	#if OS_ANDROID
+		// Phone: base the UI size on the short side of the screen (1080 px -> 250%)
+		if (scr)
+		{
+			const QSize px = scr->size();
+			const RealType shortSide = (RealType)std::min(px.width(), px.height());
+			const RealType s = std::round(shortSide / 432.0 * 4.0) / 4.0;
+			return std::clamp(s, 1.25, 3.0);
+		}
+		return 2.0;
+	#endif
 	#if OS_MAC
 		const RealType baseDpi = 72.0;
 	#else
