@@ -60,7 +60,7 @@ if (ANDROID)
 		"${ANDROID_DEPS_DIR}/lib/libswresample.a"
 		"${ANDROID_DEPS_DIR}/lib/libswscale.a"
 		"${ANDROID_DEPS_DIR}/lib/libavutil.a"
-		"z" "m" "dl" "log" "android" "OpenSLES"
+		"GLESv2" "EGL" "z" "m" "dl" "log" "android" "OpenSLES"
 		"-fopenmp" "-static-openmp"
 	)
 
