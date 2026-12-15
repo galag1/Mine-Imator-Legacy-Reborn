@@ -1148,13 +1148,20 @@ namespace CppProject
 			extern IntType g_setting_rot_space;
 			g_setting_rot_space = IntType(0);
 		}
+	#if OS_ANDROID
+		sBool(setting_show_shortcuts_bar) = false;
+	#else
 		sBool(setting_show_shortcuts_bar) = true;
+	#endif
 		sVar(setting_gizmos_face_camera) = true;
 		sVar(setting_fade_gizmos) = true;
 		sVar(setting_camera_lock_mouse) = (platform_get() != e_platform_MAC_OS);
 		sVar(setting_place_new) = true;
 		sVar(setting_interface_scale_auto) = true;
 		sVar(setting_interface_scale) = interface_scale_default_get();
+	#if OS_ANDROID
+		interface_scale_set((RealType)sVar(setting_interface_scale));
+	#endif
 		sReal(setting_interface_compact) = false;
 		sVar(setting_panel_left_bottom_size) = IntType(300);
 		sVar(setting_panel_right_bottom_size) = IntType(300);

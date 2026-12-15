@@ -89,7 +89,11 @@ namespace CppProject
 	
 	void app_startup_interface_toolbar()
 	{
+	#if OS_ANDROID
+		global::_app->toolbar_size = IntType(0); // phone: menus live in the assistive ball
+	#else
 		global::_app->toolbar_size = IntType(28);
+	#endif
 		global::_app->toolbar_menu_active = false;
 	}
 	

@@ -57,7 +57,9 @@ static QString AndroidPrepareData()
 {
 	const QString dst = QDir::homePath() + "/MineimatorData/";
 	const QString stampPath = dst + "build.stamp";
-	const QByteArray stamp = QByteArray(__DATE__ " " __TIME__);
+	// Changes on every install (new APK = new lib folder), works with ccache too
+	const QString libDir = QCoreApplication::applicationDirPath();
+	const QByteArray stamp = (libDir + "|" + QString::number(QFileInfo(libDir).lastModified().toMSecsSinceEpoch())).toUtf8();
 	{
 		QFile sf(stampPath);
 		if (sf.open(QIODevice::ReadOnly) && sf.readAll() == stamp)

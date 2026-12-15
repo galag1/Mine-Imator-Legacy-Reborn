@@ -7,6 +7,9 @@
 */
 
 #include "Scripts.hpp"
+#if OS_ANDROID
+#include "Library/AndroidTouch.hpp"
+#endif
 
 namespace CppProject
 {
@@ -896,6 +899,53 @@ namespace CppProject
 	
 	void toolbar_draw(ScopeAny self)
 	{
+	#if OS_ANDROID
+		// Phone: the text menu bar is hidden. The assistive ball asks for menus here,
+		// inside the frame, using the same code path as clicking a toolbar button.
+		if (sVar(window_busy) == /*"contextmenu"*/ STR(1141))
+			sVar(window_busy) = /*""*/ STR(0);
+		{
+			const int req = AndroidTouch::TakeRequest();
+			StringType menuName = /*""*/ STR(0);
+			if (req == AndroidTouch::REQ_FILE) menuName = /*"toolbarfile"*/ STR(1714);
+			else if (req == AndroidTouch::REQ_EDIT) menuName = /*"toolbaredit"*/ STR(1723);
+			else if (req == AndroidTouch::REQ_RENDER) menuName = /*"toolbarrender"*/ STR(1732);
+			else if (req == AndroidTouch::REQ_VIEW) menuName = /*"toolbarview"*/ STR(1735);
+			else if (req == AndroidTouch::REQ_HELP) menuName = /*"toolbarhelp"*/ STR(1744);
+			else if (req == AndroidTouch::REQ_BENCH)
+				sBool(bench_open) = true;
+			else if (req == AndroidTouch::REQ_ADVANCED && !(sReal(setting_advanced_mode) > 0))
+			{
+				if (global::trial_version > 0)
+				{
+					popup_show(self, sInt(popup_upgrade));
+					ObjType(obj_popup, sInt(popup_upgrade))->page = IntType(1);
+					ObjType(obj_popup, sInt(popup_upgrade))->open_advanced = true;
+				}
+				else
+					popup_show(self, sInt(popup_advanced));
+			}
+			if (menuName != /*""*/ STR(0))
+			{
+				context_menu_close(self);
+				app_mouse_clear(self);
+				sBool(toolbar_menu_active) = true;
+				sVar(context_menu_name) = menuName;
+				sVar(context_menu_copy_axis_edit) = global::axis_edit;
+				sVar(context_menu_busy_prev) = sVar(window_busy);
+				sVar(window_busy) = /*"contextmenu"*/ STR(1141);
+				sInt(context_menu_group) = sInt(context_menu_group_temp);
+				sStr(context_menu_ani) = /*""*/ STR(0);
+				IntType font = draw_get_font();
+				context_menu_add_level(self, menuName, IntType(12), IntType(12));
+				if (font != draw_get_font())
+					draw_set_font(font);
+			}
+		}
+		if (sVar(context_menu_name) != /*""*/ STR(0))
+			sVar(window_busy) = /*"contextmenu"*/ STR(1141);
+		return;
+	#endif
 		sVar(content_x) = IntType(0);
 		sVar(content_y) = IntType(0);
 		sVar(content_width) = sReal(window_width);

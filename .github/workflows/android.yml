@@ -53,7 +53,21 @@ jobs:
           path: ${{ runner.temp }}/deps
           key: android-deps-${{ hashFiles('android/build_deps.sh') }}
 
+      - name: Install ccache
+        run: sudo apt-get install -y -qq ccache
+
+      - name: Restore compiler cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.ccache
+          key: android-ccache-${{ github.sha }}
+          restore-keys: android-ccache-
+
       - name: Build Mine-imator (arm64 native library)
+        env:
+          CCACHE_DIR: /home/runner/.ccache
+          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+          CCACHE_MAXSIZE: 2G
         run: |
           QT="$QT_ROOT_DIR"
           echo "QT=$QT" >> "$GITHUB_ENV"
@@ -65,9 +79,17 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_FIND_ROOT_PATH="$QT" -DCMAKE_PREFIX_PATH="$QT" \
             -DQt5_DIR="$QT/lib/cmake/Qt5" \
-            -DANDROID_DEPS_DIR="$ANDROID_DEPS_DIR"
+            -DANDROID_DEPS_DIR="$ANDROID_DEPS_DIR" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           cmake --build build-android -j"$(nproc)" -- -k 0 2>&1 | tee build-android/build.log | grep -E "error|FAILED|Linking|Built target" || true
           test -f build-android/android-build/libs/arm64-v8a/libMine-imator_arm64-v8a.so || { echo "=== FIRST ERRORS ==="; grep -m 40 -B2 -A6 "error:" build-android/build.log; exit 1; }
+
+      - name: Save compiler cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.ccache
+          key: android-ccache-${{ github.sha }}
 
       - name: Set up Java 11 (Gradle)
         uses: actions/setup-java@v4
