@@ -6,7 +6,13 @@
 
 #if API_OPENGL
 #include <QOpenGLShaderProgram>
+#if OS_ANDROID
+#include <QOpenGLExtraFunctions>
+typedef QOpenGLExtraFunctions MiGl43Functions;
+#else
 #include <QOpenGLFunctions_4_3_Core>
+typedef QOpenGLFunctions_4_3_Core MiGl43Functions;
+#endif
 #endif
 #include <QVector4D>
 
@@ -231,7 +237,7 @@ namespace CppProject
 		static QString glslVersion;
 		static BoolType gl40Supported; // Required for textureQueryLod
 		static BoolType gl43Supported; // Required for SSBO
-		static QOpenGLFunctions_4_3_Core* gl43Core;
+		static MiGl43Functions* gl43Core;
 	#endif
 	};
 }

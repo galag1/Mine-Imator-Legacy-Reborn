@@ -42,6 +42,56 @@ extern "C" __declspec(dllexport) DWORD NvOptimusEnablement = USE_GPU;
 extern "C" __declspec(dllexport) DWORD AmdPowerXpressRequestHighPerformance = USE_GPU;
 #endif
 
+#if OS_ANDROID
+#include <QDirIterator>
+#if HAVE_QT_ANDROIDEXTRAS
+#include <QtAndroid>
+#endif
+
+// Copy the bundled datafiles (APK assets) to app storage once per build, return the folder
+static QString AndroidPrepareData()
+{
+	const QString dst = QDir::homePath() + "/MineimatorData/";
+	const QString stampPath = dst + "build.stamp";
+	const QByteArray stamp = QByteArray(__DATE__ " " __TIME__);
+	{
+		QFile sf(stampPath);
+		if (sf.open(QIODevice::ReadOnly) && sf.readAll() == stamp)
+			return dst;
+	}
+	QDir(dst).removeRecursively();
+	QDir().mkpath(dst);
+	const QString srcRoot = "assets:/datafiles/";
+	QDirIterator it(srcRoot, QDir::Files | QDir::NoDotAndDotDot | QDir::Hidden, QDirIterator::Subdirectories);
+	while (it.hasNext())
+	{
+		const QString src = it.next();
+		QString rel = src.mid(srcRoot.length());
+		while (rel.startsWith("/"))
+			rel.remove(0, 1);
+		const QString out = dst + rel;
+		QDir().mkpath(QFileInfo(out).path());
+		QFile::remove(out);
+		if (QFile::copy(src, out))
+			QFile(out).setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ReadUser | QFile::WriteUser);
+	}
+	QFile sf(stampPath);
+	if (sf.open(QIODevice::WriteOnly))
+		sf.write(stamp);
+	return dst;
+}
+
+static void AndroidRequestStorage()
+{
+#if HAVE_QT_ANDROIDEXTRAS
+	const QStringList perms = { "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.READ_EXTERNAL_STORAGE" };
+	QtAndroid::requestPermissionsSync(perms);
+#endif
+	QDir().mkpath("/storage/emulated/0/Download/0MATOR");
+	QFile::remove("/storage/emulated/0/Download/0MATOR/Mine-imator-log.txt");
+}
+#endif
+
 int main(int argc, char* argv[])
 {
 	return (new CppProject::AppHandler(argc, argv))->Run();
@@ -93,6 +143,10 @@ namespace CppProject
 			prepareShaderCache = QCoreApplication::arguments().contains("--prepare-shader-cache");
 		#endif
 
+		#if OS_ANDROID
+			AndroidRequestStorage();
+		#endif
+
 			// Initialize string table
 			StringType::AddQThread(QThread::currentThread());
 			StringType::AddGMLStrings();
@@ -102,7 +156,10 @@ namespace CppProject
 			QDir().mkpath(projects_directory_get());
 			file_delete_lib(log_file);
 
-		#if RELEASE_MODE
+		#if OS_ANDROID
+			gmlGlobal::working_directory = AndroidPrepareData();
+			QDir::setCurrent(gmlGlobal::working_directory);
+		#elif RELEASE_MODE
 			gmlGlobal::working_directory = QCoreApplication::applicationDirPath() + "/";
 		#else
 			gmlGlobal::working_directory = QDir::currentPath() + "/";

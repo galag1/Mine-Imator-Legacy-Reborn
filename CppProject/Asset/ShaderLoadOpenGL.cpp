@@ -1,6 +1,8 @@
 #if API_OPENGL
+#if !OS_ANDROID
 #undef __glext_h_
 #include <qopenglext.h>
+#endif
 
 #include "Shader.hpp"
 #include "Render/GraphicsApiHandler.hpp"
@@ -180,7 +182,17 @@ namespace CppProject
 
 		// Add defines
 		QString defines = "#version " + glslVersion + "\n";
+	#if OS_ANDROID
+		// GLSL ES 3.00: default precisions, and #extension lines must not follow declarations
+		defines += "precision highp float;\nprecision highp int;\nprecision highp sampler2D;\n";
+		{
+			QRegularExpression extLine("^#extension[^\n]*\n", QRegularExpression::MultilineOption);
+			vsCode.replace(extLine, "");
+			fsCode.replace(extLine, "");
+		}
+	#else
 		defines += "#extension GL_ARB_explicit_attrib_location : enable\n";
+	#endif
 
 		// Add UvRect & TexRepeat uniform
 		if (numSamplers > 0)

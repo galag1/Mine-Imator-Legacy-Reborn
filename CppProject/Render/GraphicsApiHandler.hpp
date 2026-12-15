@@ -8,7 +8,27 @@
 #define GFX GraphicsApiHandler::handler
 
 #if API_OPENGL
+#if OS_ANDROID
+#include <QOpenGLExtraFunctions>
+// Desktop-only enums referenced by shared code (never used on GLES at runtime)
+#ifndef GL_TEXTURE_LOD_BIAS
+#define GL_TEXTURE_LOD_BIAS 0x8501
+#endif
+#ifndef GL_STACK_OVERFLOW
+#define GL_STACK_OVERFLOW 0x0503
+#endif
+#ifndef GL_STACK_UNDERFLOW
+#define GL_STACK_UNDERFLOW 0x0504
+#endif
+#ifndef GL_SHADER_STORAGE_BUFFER
+#define GL_SHADER_STORAGE_BUFFER 0x90D2
+#endif
+#ifndef GL_SHADER_STORAGE_BLOCK
+#define GL_SHADER_STORAGE_BLOCK 0x92E6
+#endif
+#else
 #include <QOpenGLFunctions_3_1>
+#endif
 #include <QOffscreenSurface>
 
 #if DEBUG_MODE
@@ -36,7 +56,9 @@ namespace CppProject
 	struct FrameBuffer;
 
 	struct GraphicsApiHandler
-	#if API_OPENGL
+	#if API_OPENGL && OS_ANDROID
+		: QOpenGLExtraFunctions
+	#elif API_OPENGL
 		: QOpenGLFunctions_3_1
 	#endif
 	{

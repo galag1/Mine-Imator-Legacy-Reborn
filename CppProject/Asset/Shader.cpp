@@ -66,7 +66,7 @@ namespace CppProject
 	QString Shader::glslVersion = "150 core"; // 3.2
 	BoolType Shader::gl40Supported = false;
 	BoolType Shader::gl43Supported = false;
-	QOpenGLFunctions_4_3_Core* Shader::gl43Core = nullptr;
+	MiGl43Functions* Shader::gl43Core = nullptr;
 #endif
 
 	Shader::Shader(QString name, IntType subAssetId) : Asset(ID_Shader, subAssetId, name)
@@ -99,7 +99,11 @@ namespace CppProject
 			DEBUG("Vulkan SPIR-V shader pipeline active (GLSL 450)");
 			return;
 		}
-	#if API_OPENGL
+	#if API_OPENGL && OS_ANDROID
+		// OpenGL ES 3.0: no textureQueryLod, no SSBO batching
+		glslVersion = "300 es";
+		DEBUG("GLSL version " + glslVersion);
+	#elif API_OPENGL
 		// Try compiling with a GLSL 4.0 feature (textureQueryLod) and GLSL 4.3 feature (SSBOs) to determine support
 		QString gl43shader = "#version 430\nlayout(std430, binding = 2) buffer _ssbo { struct { int a; } _obj[1024]; };\nvoid main() {}";
 		QString gl40shader = "#version 400\nuniform sampler2D _sampler;\nout vec2 _lod;\nvoid main() { _lod = textureQueryLod(_sampler, vec2(0.0, 0.0)); }";
@@ -295,7 +299,9 @@ namespace CppProject
 			if (!VK_ACTIVE)
 			{
 				// Bind SSBO
+			#if !OS_ANDROID
 				gl43Core->glShaderStorageBlockBinding(program->programId(), glSsboBlockIndex, 2);
+			#endif
 				GL_CHECK_ERROR();
 			}
 		#endif
@@ -820,7 +826,9 @@ namespace CppProject
 					GFX->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 					GFX->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, minFilter);
 					GFX->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, magFilter);
+				#if !OS_ANDROID
 					GFX->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_LOD_BIAS, GFX->lodBias);
+				#endif
 				}
 				GL_CHECK_ERROR();
 

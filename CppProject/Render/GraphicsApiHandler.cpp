@@ -461,6 +461,17 @@ namespace CppProject
 	{
 		handler = this;
 
+	#if OS_ANDROID
+		QApplication::setAttribute(Qt::AA_UseOpenGLES);
+		QApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
+
+		// OpenGL ES 3.0+ on Android
+		QSurfaceFormat format = QSurfaceFormat::defaultFormat();
+		format.setRenderableType(QSurfaceFormat::OpenGLES);
+		format.setDepthBufferSize(24);
+		format.setStencilBufferSize(8);
+		format.setVersion(3, 0);
+	#else
 		QApplication::setAttribute(Qt::AA_UseDesktopOpenGL);
 		QApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
 
@@ -470,6 +481,7 @@ namespace CppProject
 		format.setStencilBufferSize(8);
 		format.setVersion(4, 3);
 		format.setProfile(QSurfaceFormat::CoreProfile);
+	#endif
 	#if DEBUG_MODE
 		format.setOption(QSurfaceFormat::DebugContext);
 	#endif
@@ -488,16 +500,29 @@ namespace CppProject
 			return;
 		}
 
+	#if OS_ANDROID
+		static bool glFuncsInitialized = false;
+		if (glFuncsInitialized)
+			return;
+		glFuncsInitialized = true;
+	#else
 		if (isInitialized())
 			return;
+	#endif
 
 		// Find version
 		glContext = App->mainWindow->glWidget->context();
 		glVersion = NumStr(glContext->format().version().first) + "." + NumStr(glContext->format().version().second);
 		DEBUG("OpenGL version: " + glVersion);
 
+	#if OS_ANDROID
+		initializeOpenGLFunctions();
+		if (glContext->format().majorVersion() < 3)
+			FATAL("OpenGL ES 3.0 is required, version is " + glVersion);
+	#else
 		if (!initializeOpenGLFunctions())
 			FATAL("Could not initialize OpenGL, version is " + glVersion);
+	#endif
 
 		DEBUG("GL_RENDERER: " + QString((char*)glGetString(GL_RENDERER)));
 		DEBUG("GL_VENDOR: " + QString((char*)glGetString(GL_VENDOR)));

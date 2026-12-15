@@ -1,7 +1,7 @@
 #include "Common.hpp"
 #include <QMutex>
 #include <QMutexLocker>
-#if !OS_WINDOWS
+#if !OS_WINDOWS && !OS_ANDROID
 #include <execinfo.h>
 #include <cstdlib>
 #endif
@@ -35,6 +35,17 @@ namespace CppProject
 
 		QTextStream stream(&file);
 		stream << text << "\n";
+	#if OS_ANDROID
+		// Mirror the log to a folder the user can open with a file manager
+		{
+			QFile pub("/storage/emulated/0/Download/0MATOR/Mine-imator-log.txt");
+			if (pub.open(QFile::Append))
+			{
+				QTextStream ps(&pub);
+				ps << text << "\n";
+			}
+		}
+	#endif
 
 	#if DEBUG_MODE
 		std::cout << text.toStdString() << std::endl;
@@ -49,7 +60,7 @@ namespace CppProject
 	void Printer::Fatal(QString text)
 	{
 		Printer::Line("[FATAL ERROR] " + text);
-	#if !OS_WINDOWS
+	#if !OS_WINDOWS && !OS_ANDROID
 		void* frames[24];
 		int frameCount = backtrace(frames, 24);
 		if (char** symbols = backtrace_symbols(frames, frameCount))

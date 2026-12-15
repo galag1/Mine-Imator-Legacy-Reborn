@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <cstring>
 
-#if !defined(OS_WINDOWS) && !defined(OS_MAC)
+#if !defined(OS_WINDOWS) && !defined(OS_MAC) && !defined(OS_ANDROID)
 	#include <dlfcn.h>
 	#if __has_include(<qpa/qplatformnativeinterface.h>)
 		#include <qpa/qplatformnativeinterface.h>
@@ -22,7 +22,7 @@ namespace CppProject
 {
 	namespace WaylandSupport
 	{
-	#if defined(OS_WINDOWS) || defined(OS_MAC)
+	#if defined(OS_WINDOWS) || defined(OS_MAC) || defined(OS_ANDROID)
 		void ConfigurePlatformEnv() {}
 		bool IsWaylandSession() { return false; }
 		void* GetDisplay() { return nullptr; }

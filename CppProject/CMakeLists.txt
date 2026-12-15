@@ -23,7 +23,7 @@ if (WIN32)
 		set(WIN_EXT_FOLDER "Win64")
 	endif()
 	set(CMAKE_GENERATOR_PLATFORM ${PLATFORM})
-elseif (NOT APPLE)
+elseif (NOT APPLE AND NOT ANDROID_ABI)
 	if (EXISTS "/usr/bin/clang-12" AND EXISTS "/usr/bin/clang++-12")
 		set(CMAKE_C_COMPILER "/usr/bin/clang-12")
 		set(CMAKE_CXX_COMPILER "/usr/bin/clang++-12")
@@ -37,7 +37,34 @@ add_definitions("-DAPP_STORAGE_NAME=\"Mine-imator-Legacy-Reborn\"")
 add_definitions("-DAPP_DISPLAY_NAME=\"Mine-imator: Legacy Reborn\"")
 
 # Platform specific configurations
-if (WIN32)
+if (ANDROID)
+
+	# Android (arm64) build: Qt 5.15 for Android + static deps from android/build_deps.sh
+	message("Android platform (${ANDROID_ABI})")
+	set(ANDROID_DEPS_DIR "$ENV{ANDROID_DEPS_DIR}" CACHE PATH "Android static dependencies prefix")
+	add_definitions("-DOS_UNIX" "-DOS_ANDROID")
+	add_definitions("-DDEBUG_MODE=0")
+	add_definitions("-DRELEASE_MODE=1")
+	add_compile_options("-O2" "-DNDEBUG")
+	add_compile_options("-Wno-overloaded-virtual" "-Wno-parentheses" "-Wno-switch" "-Wno-unknown-pragmas")
+	add_compile_options("-Wno-sometimes-uninitialized" "-Wno-reorder-ctor" "-Wno-deprecated-declarations")
+	add_compile_options("-fopenmp")
+	set(LINUX_SYSTEM_LIBS ON)
+	set(FFMPEG_INCLUDE_DIRS "${ANDROID_DEPS_DIR}/include" "${ANDROID_DEPS_DIR}/include/freetype2")
+	set(LIBS
+		"${ANDROID_DEPS_DIR}/lib/libzip.a"
+		"${ANDROID_DEPS_DIR}/lib/libfreetype.a"
+		"${ANDROID_DEPS_DIR}/lib/libopenal.a"
+		"${ANDROID_DEPS_DIR}/lib/libavformat.a"
+		"${ANDROID_DEPS_DIR}/lib/libavcodec.a"
+		"${ANDROID_DEPS_DIR}/lib/libswresample.a"
+		"${ANDROID_DEPS_DIR}/lib/libswscale.a"
+		"${ANDROID_DEPS_DIR}/lib/libavutil.a"
+		"z" "m" "dl" "log" "android" "OpenSLES"
+		"-fopenmp" "-static-openmp"
+	)
+
+elseif (WIN32)
 
 	message("Windows platform (${PLATFORM})")
 	add_definitions("-DOS_WINDOWS" /MP /bigobj /openmp)
@@ -208,9 +235,18 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC OFF)
 find_package(Qt5 COMPONENTS Widgets Gui Network REQUIRED)
+if (ANDROID)
+	find_package(Qt5 COMPONENTS AndroidExtras QUIET)
+	if (Qt5AndroidExtras_FOUND)
+		add_definitions("-DHAVE_QT_ANDROIDEXTRAS=1")
+	endif()
+endif()
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${Qt5Widgets_EXECUTABLE_COMPILE_FLAGS}")
 add_definitions(${Qt5Widgets_DEFINITIONS})
 set(LIBS ${LIBS} Qt5::Widgets Qt5::Network)
+if (ANDROID AND Qt5AndroidExtras_FOUND)
+	set(LIBS ${LIBS} Qt5::AndroidExtras)
+endif()
 
 # Embed shaders and GameMaker sprite frames from their checked-in sources.
 include(Asset/BuildResources.cmake)
@@ -250,8 +286,18 @@ if (NOT WIN32)
 	set_source_files_properties(External/ufbx.c PROPERTIES COMPILE_OPTIONS "-w")
 endif()
 
-# Create executable
-add_executable(${PROJECT_NAME} ${SRCS} External/ufbx.c ${APPICON_RC})
+# Create executable (Android: shared library loaded by the Qt Java activity)
+if (ANDROID)
+	add_library(${PROJECT_NAME} SHARED ${SRCS} External/ufbx.c)
+	set_target_properties(${PROJECT_NAME} PROPERTIES
+		PREFIX "lib"
+		OUTPUT_NAME "Mine-imator"
+		SUFFIX "_${ANDROID_ABI}.so"
+		LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/android-build/libs/${ANDROID_ABI}"
+	)
+else()
+	add_executable(${PROJECT_NAME} ${SRCS} External/ufbx.c ${APPICON_RC})
+endif()
 if (WIN32)
 	set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME "Mine-imator-Legacy-Reborn")
 	target_link_libraries(${PROJECT_NAME} shell32)
