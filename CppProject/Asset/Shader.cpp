@@ -15,8 +15,10 @@
 #include <QProcess>
 
 #if API_OPENGL
+#if !OS_ANDROID
 #undef __glext_h_
 #include <qopenglext.h>
+#endif
 
 #define ENABLE_OPENGL_43 1
 static GLuint s_glSamplerIds[32] = {};

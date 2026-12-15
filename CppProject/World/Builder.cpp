@@ -640,7 +640,7 @@ namespace CppProject
 		QThread* thread;
 		QString outName = filename.QStr();
 		QString tempName = (QString)gmlGlobal::game_save_id + QFileInfo(filename).fileName();
-		thread = QThread::create([outName, tempName, data]
+		auto job = [outName, tempName, data]
 		{
 			Timer tmr;
 			QFile outFile(outName);
@@ -654,7 +654,19 @@ namespace CppProject
 			}
 			tempFile.remove();
 			tmr.Print("Compress block mesh cache");
-		});
+		};
+	#if OS_ANDROID
+		struct JobThread : QThread
+		{
+			std::function<void()> fn;
+			void run() override { fn(); }
+		};
+		JobThread* jobThread = new JobThread;
+		jobThread->fn = job;
+		thread = jobThread;
+	#else
+		thread = QThread::create(job);
+	#endif
 		QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
 		thread->start();
 	}

@@ -36,14 +36,22 @@ jobs:
           arch: 'android'
           cache: true
 
-      - name: Cache Android deps
-        uses: actions/cache@v4
+      - name: Restore Android deps
+        id: deps-cache
+        uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/deps
           key: android-deps-${{ hashFiles('android/build_deps.sh') }}
 
       - name: Build deps (FreeType, libzip, OpenAL, FFmpeg)
         run: bash android/build_deps.sh "$ANDROID_DEPS_DIR"
+
+      - name: Save Android deps (even if a later step fails)
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/deps
+          key: android-deps-${{ hashFiles('android/build_deps.sh') }}
 
       - name: Build Mine-imator (arm64 native library)
         run: |

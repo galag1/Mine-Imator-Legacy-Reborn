@@ -19,6 +19,12 @@
 	#define MI_HAS_VULKAN_HEADER 0
 #endif
 
+#ifndef VK_API_VERSION_MAJOR
+	#define VK_API_VERSION_MAJOR(version) (((uint32_t)(version) >> 22) & 0x7FU)
+	#define VK_API_VERSION_MINOR(version) (((uint32_t)(version) >> 12) & 0x3FFU)
+	#define VK_API_VERSION_PATCH(version) ((uint32_t)(version) & 0xFFFU)
+#endif
+
 namespace CppProject
 {
 	namespace
