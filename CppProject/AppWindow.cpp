@@ -132,7 +132,11 @@ namespace CppProject
 
 	void AppWindow::ShowNormal()
 	{
+	#if OS_ANDROID
+		QMainWindow::showFullScreen();
+	#else
 		QMainWindow::showNormal();
+	#endif
 	#if API_OPENGL
 		if (!VK_ACTIVE && glWidget)
 			glWidget->widgetRender = true;
@@ -150,6 +154,8 @@ namespace CppProject
 		}
 		else
 			QMainWindow::showMaximized();
+	#elif OS_ANDROID
+		QMainWindow::showFullScreen();
 	#else
 		QMainWindow::showMaximized();
 	#endif
@@ -176,6 +182,10 @@ namespace CppProject
 
 		newSize.rwidth() *= App->scale;
 		newSize.rheight() *= App->scale;
+	#if OS_ANDROID
+		// Phone: every app window fills the screen
+		QMainWindow::showFullScreen();
+	#else
 		if (WaylandSupport::IsWaylandSession())
 		{
 			QMainWindow::resize(newSize);
@@ -195,6 +205,7 @@ namespace CppProject
 					QMainWindow::activateWindow();
 				});
 		}
+	#endif
 
 	#if API_OPENGL
 		if (!VK_ACTIVE && glWidget)

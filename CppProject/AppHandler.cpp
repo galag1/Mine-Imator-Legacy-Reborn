@@ -44,6 +44,10 @@ extern "C" __declspec(dllexport) DWORD AmdPowerXpressRequestHighPerformance = US
 
 #if OS_ANDROID
 #include <QDirIterator>
+#include <QElapsedTimer>
+#include <QPointer>
+#include <QTouchEvent>
+#include <QWindow>
 #if HAVE_QT_ANDROIDEXTRAS
 #include <QtAndroid>
 #endif
@@ -80,6 +84,104 @@ static QString AndroidPrepareData()
 		sf.write(stamp);
 	return dst;
 }
+
+// Touch -> mouse bridge for the Mine-imator canvas.
+// Sends a hover move first, delays the press a little and keeps the button down
+// for a few frames, so the GameMaker-style UI sees hover + press + release.
+class AndroidTouchInput : public QObject
+{
+public:
+	bool eventFilter(QObject* obj, QEvent* ev) override
+	{
+		const QEvent::Type t = ev->type();
+		if (t != QEvent::TouchBegin && t != QEvent::TouchUpdate && t != QEvent::TouchEnd && t != QEvent::TouchCancel)
+			return false;
+		QWindow* qw = qobject_cast<QWindow*>(obj);
+		if (!qw || !CppProject::AppHandler::handler)
+			return false;
+		CppProject::AppWindow* target = nullptr;
+		for (CppProject::AppWindow* w : CppProject::AppHandler::handler->windows)
+			if (w && w->windowHandle() == qw)
+			{
+				target = w;
+				break;
+			}
+		if (!target)
+			return false;
+		QTouchEvent* te = static_cast<QTouchEvent*>(ev);
+		if (te->touchPoints().isEmpty())
+			return false;
+
+		const QPoint screenPos = te->touchPoints().first().screenPos().toPoint();
+		win = target;
+		screen = screenPos;
+		local = target->mapFromGlobal(screenPos);
+		if (logCount < 30)
+		{
+			logCount++;
+			CppProject::Printer::Line("Touch event " + QString::number((int)t) + " at " + QString::number(local.x()) + "," + QString::number(local.y()));
+		}
+
+		if (t == QEvent::TouchBegin)
+		{
+			if (pressed)
+				Send(QEvent::MouseButtonRelease, Qt::LeftButton, Qt::NoButton);
+			pressed = false;
+			endPending = false;
+			const int g = ++gen;
+			Send(QEvent::MouseMove, Qt::NoButton, Qt::NoButton);
+			QTimer::singleShot(45, this, [this, g]()
+			{
+				if (g != gen)
+					return;
+				Send(QEvent::MouseButtonPress, Qt::LeftButton, Qt::LeftButton);
+				pressed = true;
+				pressClock.start();
+				if (endPending)
+					ScheduleRelease();
+			});
+		}
+		else if (t == QEvent::TouchUpdate)
+			Send(QEvent::MouseMove, Qt::NoButton, pressed ? Qt::LeftButton : Qt::NoButton);
+		else
+		{
+			endPending = true;
+			if (pressed)
+				ScheduleRelease();
+		}
+		ev->accept();
+		return true;
+	}
+
+private:
+	void Send(QEvent::Type type, Qt::MouseButton button, Qt::MouseButtons buttons)
+	{
+		if (!win)
+			return;
+		QMouseEvent me(type, QPointF(local), QPointF(screen), button, buttons, Qt::NoModifier);
+		QCoreApplication::sendEvent(win, &me);
+	}
+
+	void ScheduleRelease()
+	{
+		const int g = gen;
+		const int delay = std::max(0, 70 - (int)pressClock.elapsed());
+		QTimer::singleShot(delay, this, [this, g]()
+		{
+			if (g != gen || !pressed)
+				return;
+			Send(QEvent::MouseButtonRelease, Qt::LeftButton, Qt::NoButton);
+			pressed = false;
+			endPending = false;
+		});
+	}
+
+	QPointer<CppProject::AppWindow> win;
+	QPoint local, screen;
+	QElapsedTimer pressClock;
+	bool pressed = false, endPending = false;
+	int gen = 0, logCount = 0;
+};
 
 static void AndroidRequestStorage()
 {
@@ -145,6 +247,7 @@ namespace CppProject
 
 		#if OS_ANDROID
 			AndroidRequestStorage();
+			qApp->installEventFilter(new AndroidTouchInput);
 		#endif
 
 			// Initialize string table
