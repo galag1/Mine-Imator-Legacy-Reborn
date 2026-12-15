@@ -109,6 +109,27 @@ namespace CppProject
 				code.replace("in vec4 in_Colour;\n", "");
 				code.replace("in vec4 in_Wave;\n", "");
 				code.replace("in vec3 in_Tangent;\n", "");
+			#if OS_ANDROID
+				// GLSL ES: globals can only be initialized with constants, so unpack at the start of main()
+				header += "in uint _aNormal;\n"
+					"in uint _aColor;\n"
+					"in uint _aData;\n"
+					"in uint _aTangent;\n"
+					"vec3 in_Normal;\n"
+					"vec4 in_Colour;\n"
+					"vec4 in_Wave;\n"
+					"vec3 in_Tangent;\n";
+				{
+					QRegularExpression mainRe("void\\s+main\\s*\\(\\s*(void)?\\s*\\)\\s*\\{");
+					QRegularExpressionMatch mm = mainRe.match(code);
+					if (mm.hasMatch())
+						code.insert(mm.capturedEnd(), QString("\n"
+							"\tin_Normal = " UNPACK_VERTEX_NORMAL("_aNormal") ";\n"
+							"\tin_Colour = " UNPACK_VERTEX_COLOR("_aColor") ";\n"
+							"\tin_Wave = " UNPACK_VERTEX_WAVE("_aData") ";\n"
+							"\tin_Tangent = " UNPACK_VERTEX_NORMAL("_aTangent") ";\n"));
+				}
+			#else
 				header += "in uint _aNormal;\n"
 					"in uint _aColor;\n"
 					"in uint _aData;\n"
@@ -117,6 +138,7 @@ namespace CppProject
 					"vec4 in_Colour = " UNPACK_VERTEX_COLOR("_aColor") ";\n"
 					"vec4 in_Wave = " UNPACK_VERTEX_WAVE("_aData") ";\n"
 					"vec3 in_Tangent = " UNPACK_VERTEX_NORMAL("_aTangent") ";\n";
+			#endif
 			}
 
 			if (useBatching)

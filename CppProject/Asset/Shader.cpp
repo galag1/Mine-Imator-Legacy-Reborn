@@ -65,7 +65,11 @@ namespace CppProject
 	};
 
 #if API_OPENGL
+#if OS_ANDROID
+	QString Shader::glslVersion = "300 es"; // OpenGL ES 3.0
+#else
 	QString Shader::glslVersion = "150 core"; // 3.2
+#endif
 	BoolType Shader::gl40Supported = false;
 	BoolType Shader::gl43Supported = false;
 	MiGl43Functions* Shader::gl43Core = nullptr;
